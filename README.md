@@ -2,7 +2,7 @@
 a project that draws a function in a form scratch multiplatform progrma with window.
 
 ## struccture of the project
-´´´
+```
  .
 ├──  arch
 ├──  include
@@ -20,13 +20,14 @@ a project that draws a function in a form scratch multiplatform progrma with win
 ├──  LICENSE
 ├──  Makefile
 └── 󰂺 README.md
-´´´
-
+```
 
 
 cc -Iinclude -c src/main.c -o main.o
 
 cc -std=c11 -Wall -Wextra -Iinclude -c src/main.c -o main.o
+
+`nm` for List symbols in files
 
 **Toolchain**
 -ffreestanding -fno-builtin -fno-stack-protector
