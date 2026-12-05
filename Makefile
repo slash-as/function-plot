@@ -1,6 +1,6 @@
-# --------------------------------------------
-#  Function Plot
-# --------------------------------------------
+# Makefile - build rules for function-plot.
+#
+# Static, freestanding, non-PIE ELF; no CRT or standard libraries.
 
 TARGET := function-plot
 BUILD_DIR := build
@@ -8,6 +8,7 @@ OBJ_DIR := $(BUILD_DIR)/obj
 
 SRC_DIR := src
 INC_DIR := include
+PLATFORM_DIR := platform
 ARCH_DIR := arch/x86_64
 TEST_DIR := tests
 
@@ -47,13 +48,17 @@ LDLIBS :=
 # Sources and objects
 
 SRC_C := $(SRC_DIR)/main.c \
-         $(SRC_DIR)/runtime.c \
-         $(SRC_DIR)/syscall.c
+         $(SRC_DIR)/runtime.c
 
 SRC_S := $(ARCH_DIR)/start.S \
          $(ARCH_DIR)/syscall.S
 
+PLATFORM_C := $(PLATFORM_DIR)/linux/syscall.c \
+			  $(PLATFORM_DIR)/linux/runtime.c \
+			  $(PLATFORM_DIR)/linux/memory.c
+
 OBJ := $(patsubst $(SRC_DIR)/%.c,$(OBJ_DIR)/src/%.o,$(SRC_C)) \
+	   $(patsubst $(PLATFORM_DIR)/%.c,$(OBJ_DIR)/platform/%.o,$(PLATFORM_C)) \
        $(patsubst $(ARCH_DIR)/%.S,$(OBJ_DIR)/arch/%.o,$(SRC_S))
 
 TEST_C   := $(TEST_DIR)/test_types.c
@@ -72,6 +77,11 @@ $(BUILD_DIR)/$(TARGET): $(OBJ)
 
 # Compile one C file; -MMD writes its dependency file next to the object.
 $(OBJ_DIR)/src/%.o: $(SRC_DIR)/%.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
+
+# Compile one platform C file.
+$(OBJ_DIR)/platform/%.o: $(PLATFORM_DIR)/%.c
 	@mkdir -p $(@D)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -c $< -o $@
 

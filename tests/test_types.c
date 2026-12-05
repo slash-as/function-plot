@@ -1,3 +1,10 @@
+/*
+ * tests/test_types.c - compile-time checks for the base types.
+ *
+ * Verifies the width of the fixed-width aliases and that usize is
+ * pointer-sized. This file is compiled by `make check`; it is not linked.
+ */
+
 #include "app_types.h"
 
 _Static_assert(sizeof(u8)    == 1, "u8 must be 8 bit");

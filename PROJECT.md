@@ -3,7 +3,7 @@
 > A didactic, cross-platform 2D desktop application that plots the graph of a
 > real function `y = f(x)` on a navigable Cartesian plane.
 
-**Last updated:** 2026-12-02
+**Last updated:** 2026-12-05
 
 ---
 
@@ -104,7 +104,7 @@ client.
 | Area | File / module | Responsibility |
 |---|---|---|
 | Base types | `include/app_types.h` | fixed-width types, `bool`, `NULL` |
-| Runtime | `arch/x86_64/`, `src/runtime.c`, `src/syscall.c` | entry point, syscalls, debug, panic |
+| Runtime | `arch/x86_64/`, `src/runtime.c`, `platform/linux/syscall.c` | entry point, syscalls, debug, panic |
 | Memory | `include/arena.h`, `src/arena.c` | arena, alignment, overflow checks |
 | Strings | `include/str.h`, `src/str.c` | slices, comparison, copy |
 | Mathematics | `include/fm_math.h`, `src/fm_math.c` | `sqrt`, trig, `exp`, `log`, `pow` |
@@ -113,7 +113,7 @@ client.
 | Framebuffer | `include/fb.h`, `src/fb.c` | pixels, lines, rectangles, clipping |
 | Font | `include/font.h`, `src/font.c` | bitmap glyphs and text |
 | UI | `include/ui.h`, `src/ui.c` | input bar, status, help |
-| Platform | `include/platform.h`, `platform/linux_wayland.c` | window, events, presentation |
+| Platform | `include/platform.h`, `platform/linux/wayland.c` | window, events, presentation |
 | Tests | `tests/` | type checks, unit tests, fuzzing |
 
 ---
@@ -128,27 +128,24 @@ Legend: ✅ completed · 🟨 in progress · ⬜ planned
 | `include/app_types.h` | ✅ | base types without system headers |
 | `tests/test_types.c` | ✅ | `_Static_assert` checks |
 | `Makefile` | ✅ | static build, `check`, automatic dependencies |
-| `src/main.c` | 🟨 | `app_main` skeleton; runtime dependencies missing |
-| F0a — minimal runtime | 🟨 | missing `start.S`, `syscall.S`, `syscall.c`, `runtime.c` |
-| F0b — `mmap` and arena | ⬜ | not started |
+| `src/main.c` | ✅ | `app_main` skeleton; prints startup message and returns `argc` |
+| F0a — minimal runtime | ✅ | static ELF, no dynamic section, empty `nm -u`; stderr message and exit code verified |
+| F0b — `mmap` and arena | 🟨 | next: `mmap`/`munmap`, memory functions, arena, runtime tests |
 | F1 — renderer and static UI | ⬜ | not started |
 | F2–F7 | ⬜ | see roadmap |
 
 ### Current block
 
-The project is in phase **F0a**. `main.c` calls `debug_cstr`, but the files that
-implement it do not exist yet. Therefore `make` cannot complete the link.
+The project is in phase **F0b**. F0a is complete: the binary is a static
+non-PIE ELF with no dynamic section and no undefined symbols; it prints the
+startup message to stderr and exits with the expected code.
 
-Next files to write:
+Next work:
 
-```text
-include/syscall.h
-include/runtime.h
-src/syscall.c
-src/runtime.c
-arch/x86_64/start.S
-arch/x86_64/syscall.S
-```
+- add `SYS_mmap`/`SYS_munmap` and their C wrappers;
+- implement `memcpy`, `memmove`, `memset`, and `memcmp`;
+- implement the arena with alignment and overflow checks;
+- add runtime tests and a `make test` target.
 
 ---
 
@@ -161,10 +158,10 @@ arch/x86_64/syscall.S
 - [x] base types and compile-time checks;
 - [x] Makefile with static build and `check` target;
 - [x] `app_main` skeleton;
-- [ ] `_start` and `argc/argv/envp` passing;
-- [ ] `sys_call` wrapper;
-- [ ] `write` and `exit` system calls;
-- [ ] debug output and panic without libc;
+- [x] `_start` and `argc/argv/envp` passing;
+- [x] `sys_call` wrapper;
+- [x] `write` and `exit` system calls;
+- [x] debug output and panic without libc;
 - [ ] `mmap`/`munmap`;
 - [ ] arena and overflow checks;
 - [ ] `memcpy`, `memset`, `memmove`, `memcmp` if needed.
@@ -278,7 +275,43 @@ limits.
 - `-Wall -Wextra -Wpedantic -Werror` during development.
 - `make check` must always pass.
 - The final binary must have no dynamic dependencies.
+
+### Comment and file-header convention
+
+Every source file (`.c`, `.h`, `.S`, `.m`) and the `Makefile` starts with a
+short header: the path, the purpose in one line, and a few lines of context.
+The header must not contain author, date, version, or changelog information;
+Git already tracks those.
+
+```c
+/*
+ * include/platform.h - the OS boundary.
+ *
+ * Declares the only OS services the application may call: write to a file
+ * descriptor, terminate the process, and map/unmap anonymous memory. Each
+ * backend in platform/<os>/ must implement these contracts.
+ */
+```
+
+Rules:
+
+- File headers and long multi-line explanations use `/* ... */`; function
+  contracts and short inline notes use `//`. Makefiles use `#`.
+- Comments are written in English, as the rest of the documentation.
+- The declaration header is the reference for a public contract; the
+  implementation comments explain the mechanism and the non-obvious choices.
 - Comments explain why, not what the code already says.
+- Keep lines close to 80 columns; tables and aligned declarations may be
+  slightly wider.
+- Do not use decorative banners.
+- Include guards: `MODULE_H` for public headers (for example `RUNTIME_H`);
+  private headers use the owning module as a prefix (for example
+  `LINUX_SYSCALL_H`).
+- A module keeps the same basename for header and implementation
+  (`runtime.h` / `runtime.c`).
+- Layout: `include/` holds public headers, `src/` their implementations,
+  `platform/<os>/` private headers and OS backends, `arch/<arch>/` assembly,
+  `tests/` compile-time checks and tests.
 
 ### Useful commands
 
@@ -316,21 +349,19 @@ make clean
 
 ## 8. Next step
 
-Complete **F0a**:
+Start **F0b**:
 
-1. `include/syscall.h`;
-2. `include/runtime.h`;
-3. `src/syscall.c`;
-4. `src/runtime.c`;
-5. `arch/x86_64/start.S`;
-6. `arch/x86_64/syscall.S`.
+1. add `SYS_mmap` and `SYS_munmap` to `platform/linux/syscall.h`;
+2. add `sys_mmap` and `sys_munmap` to `platform/linux/syscall.c`;
+3. implement `memcpy`, `memmove`, `memset`, and `memcmp`;
+4. implement the arena with alignment and overflow checks;
+5. add runtime tests and a `make test` target.
 
 Then run:
 
 ```sh
 make check
-make
-./build/function-plot uno due
+make test
 ```
 
-Only after that move on to **F0b: mmap, arena, and memory functions**.
+Only after that move on to **F1: software renderer and static UI**.

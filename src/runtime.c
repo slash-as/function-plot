@@ -1,6 +1,13 @@
+/*
+ * src/runtime.c - freestanding runtime support.
+ *
+ * Implements the functions declared in include/runtime.h: string length,
+ * debug output to stderr, and panic, on top of include/platform.h.
+ */
+
 #include "app_types.h"
-#include "syscall.h"
 #include "runtime.h"
+#include "platform.h"
 
 // Implement cstr_len, declared in runtime.h.
 // s: pointer to a NUL-terminated string; the function does not modify it.
@@ -10,7 +17,7 @@ usize cstr_len(const char *s)
 {
     // Count bytes until the NUL terminator '\0'.
     usize n = 0;
-    while (s[n] != '\0') n++;   // count bytes until NUL
+    while (s[n] != '\0') n++;
     return n;
 }
 
@@ -32,12 +39,11 @@ void debug_write(const char *s, usize n)
         // s + off: first byte not yet written
         // n - off: number of remaining bytes
         // r: bytes written or a negative error
-        i64 r = sys_write(2, s + off, n - off);
+        i64 r = platform_write(2, s + off, n - off);
 
-        if (r == -4) continue;   // EINTR: retry after a signal
-        if (r <= 0) return;      // error or no progress: stop
+        if (r <= 0) return;     // error or no progress: stop
 
-        off += (usize)r;         // update the offset
+        off += (usize)r;        // update the offset
     }
 }
 
@@ -58,5 +64,5 @@ _Noreturn void panic(const char *msg)
     debug_cstr("PANIC: ");      // print the prefix
     debug_cstr(msg);            // print the message
     debug_cstr("\n");           // print the newline
-    sys_exit(1);                // exit with status 1; panic never returns
+    platform_exit(1);           // exit with status 1; panic never returns
 }
